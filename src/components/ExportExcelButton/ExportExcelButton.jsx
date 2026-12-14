@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { flattenCaseResults } from "../../domain/caseRows.js";
+import { flattenCaseResults, groupCaseRowsByDkCode } from "../../domain/caseRows.js";
 import { formatDate } from "../../utils/formatDate.js";
 import { createXlsxFile } from "../../utils/xlsx.js";
 import css from "./ExportExcelButton.module.css";
@@ -103,8 +103,13 @@ function buildExcelRows(results, showBuyerColumn) {
   );
 }
 
-function buildCaseExcelRows(results, showBuyerColumn) {
-  return flattenCaseResults(results).map((row) => [
+// Порожнє значення лишаємо порожнім, а не нулем.
+function optionalNumberCell(value, format) {
+  return value == null ? textCell("") : numberCell(value, format);
+}
+
+function buildCaseExcelRow(row, showBuyerColumn) {
+  return [
     textCell(formatDate(row.procedureDate)),
     ...(showBuyerColumn ? [textCell(row.buyerUnit)] : []),
     {
@@ -113,9 +118,36 @@ function buildCaseExcelRows(results, showBuyerColumn) {
       value: row.name ?? "",
     },
     textCell(row.dkCode),
-    numberCell(row.expectedAmount),
-    numberCell(row.quantity, "#,##0"),
+    optionalNumberCell(row.expectedAmount),
+    optionalNumberCell(row.quantity, "#,##0"),
     textCell(row.unitName),
+  ];
+}
+
+function buildDkTotalRow({ code, label }, { amount, currency }, showBuyerColumn) {
+  const currencyNote = currency === "UAH" ? "" : `, ${currency}`;
+
+  return [
+    textCell(""),
+    ...(showBuyerColumn ? [textCell("")] : []),
+    textCell(`Сума по коду ДК ${code} (${label}${currencyNote})`),
+    textCell(code),
+    numberCell(amount),
+    textCell(""),
+    textCell(""),
+  ].map((cell) => ({ ...cell, bold: true }));
+}
+
+function buildCaseExcelRows(results, showBuyerColumn, dkCodes) {
+  if (dkCodes.length === 0) {
+    return flattenCaseResults(results).map((row) =>
+      buildCaseExcelRow(row, showBuyerColumn),
+    );
+  }
+
+  return groupCaseRowsByDkCode(results, dkCodes).flatMap((group) => [
+    ...group.rows.map((row) => buildCaseExcelRow(row, showBuyerColumn)),
+    ...group.totals.map((total) => buildDkTotalRow(group, total, showBuyerColumn)),
   ]);
 }
 
@@ -137,6 +169,7 @@ export default function ExportExcelButton({
   dateFrom,
   dateTo,
   disabled,
+  dkCodes,
   results,
   showBuyerColumn,
 }) {
@@ -149,7 +182,7 @@ export default function ExportExcelButton({
       const file = await createXlsxFile({
         columns: caseMode ? getCaseColumns(showBuyerColumn) : getColumns(showBuyerColumn),
         rows: caseMode
-          ? buildCaseExcelRows(results, showBuyerColumn)
+          ? buildCaseExcelRows(results, showBuyerColumn, dkCodes)
           : buildExcelRows(results, showBuyerColumn),
       });
       const blob = new Blob([file], {

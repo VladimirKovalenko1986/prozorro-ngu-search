@@ -36,6 +36,7 @@ export default function SearchPanel({
   onStopSearch,
   onStorageImport,
   resultsAreCase,
+  searchedDkCodes,
   searchFinishedMessage,
   searchProgress,
   showBuyerColumn,
@@ -132,6 +133,7 @@ export default function SearchPanel({
               dateTo={dateTo}
               disabled={disabled}
               caseMode={resultsAreCase}
+              dkCodes={searchedDkCodes}
               results={tableResults}
               showBuyerColumn={showBuyerColumn}
             />

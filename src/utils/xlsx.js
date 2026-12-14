@@ -23,11 +23,11 @@ function buildCell(cell, columnIndex, rowIndex) {
   const reference = `${getColumnName(columnIndex)}${rowIndex + 1}`;
 
   if (cell.type === "number" && Number.isFinite(Number(cell.value))) {
-    const style = cell.format === "#,##0" ? 2 : 1;
+    const style = cell.bold ? 6 : cell.format === "#,##0" ? 2 : 1;
     return `<c r="${reference}" s="${style}"><v>${Number(cell.value)}</v></c>`;
   }
 
-  const style = cell.type === "header" ? 3 : cell.type === "link" ? 4 : 0;
+  const style = cell.type === "header" ? 3 : cell.type === "link" ? 4 : cell.bold ? 5 : 0;
   return `<c r="${reference}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(cell.value)}</t></is></c>`;
 }
 
@@ -140,10 +140,11 @@ const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <numFmt numFmtId="164" formatCode="#,##0.00"/>
     <numFmt numFmtId="165" formatCode="#,##0"/>
   </numFmts>
-  <fonts count="3">
+  <fonts count="4">
     <font><sz val="11"/><name val="Aptos"/></font>
     <font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Aptos"/></font>
     <font><u/><color rgb="FF0563C1"/><sz val="11"/><name val="Aptos"/></font>
+    <font><b/><sz val="11"/><name val="Aptos"/></font>
   </fonts>
   <fills count="3">
     <fill><patternFill patternType="none"/></fill>
@@ -152,12 +153,14 @@ const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   </fills>
   <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="5">
+  <cellXfs count="7">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
     <xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+    <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+    <xf numFmtId="164" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/>
   </cellXfs>
 </styleSheet>`;
 

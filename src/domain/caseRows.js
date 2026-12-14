@@ -150,6 +150,8 @@ export function flattenCaseResults(results) {
         buyerUnit: procedure.buyerUnit,
         name: row.name,
         dkCode: row.classificationIds.join(", "),
+        lotKey: row.lotKey,
+        lotAmount: row.expectedAmount,
         expectedAmount: isFirstOfLot ? row.expectedAmount : null,
         expectedCurrency: row.expectedCurrency,
         showExpectedAmount: isFirstOfLot,
@@ -158,4 +160,60 @@ export function flattenCaseResults(results) {
       };
     });
   });
+}
+
+function sumByCurrency(rows) {
+  const totals = new Map();
+
+  for (const row of rows) {
+    if (!row.showExpectedAmount) continue;
+
+    const current = totals.get(row.expectedCurrency) || 0;
+
+    totals.set(row.expectedCurrency, current + Number(row.expectedAmount || 0));
+  }
+
+  return [...totals].map(([currency, amount]) => ({
+    currency,
+    amount: Math.round(amount * 100) / 100,
+  }));
+}
+
+// Групи для Excel: по одній на кожен вибраний код ДК, із сумою очікуваної вартості.
+export function groupCaseRowsByDkCode(results, selectedDkCodes) {
+  const codes = [...selectedDkCodes].sort((a, b) => a.code.localeCompare(b.code));
+  // Рядок, що підходить під кілька кодів, іде в найточніший, щоб не рахувати двічі.
+  const bySpecificity = [...codes].sort(
+    (a, b) => getDkCodePrefix(b.code).length - getDkCodePrefix(a.code).length,
+  );
+  const rows = flattenCaseResults(results)
+    .map((row) => ({
+      ...row,
+      groupCode: bySpecificity.find(({ code }) =>
+        row.dkCode.startsWith(getDkCodePrefix(code)),
+      )?.code,
+    }))
+    .sort((a, b) => a.dkCode.localeCompare(b.dkCode));
+  const countedLots = new Set();
+
+  return codes
+    .map(({ code, label }) => {
+      // Після сортування вартість лота знову ставимо на його перший рядок.
+      const groupRows = rows
+        .filter((row) => row.groupCode === code)
+        .map((row) => {
+          const isFirstOfLot = !countedLots.has(row.lotKey);
+
+          countedLots.add(row.lotKey);
+
+          return {
+            ...row,
+            expectedAmount: isFirstOfLot ? row.lotAmount : null,
+            showExpectedAmount: isFirstOfLot,
+          };
+        });
+
+      return { code, label, rows: groupRows, totals: sumByCurrency(groupRows) };
+    })
+    .filter((group) => group.rows.length > 0);
 }

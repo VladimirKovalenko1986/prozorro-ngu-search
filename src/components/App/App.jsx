@@ -100,6 +100,7 @@ function SearchPage({ search }) {
         onStopSearch={search.handleStopSearch}
         onStorageImport={search.handleStorageImport}
         resultsAreCase={search.resultsAreCase}
+        searchedDkCodes={search.searchedDkCodes}
         searchFinishedMessage={search.searchFinishedMessage}
         searchProgress={search.searchProgress}
         showBuyerColumn={search.showBuyerColumn}

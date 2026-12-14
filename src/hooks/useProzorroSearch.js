@@ -49,6 +49,7 @@ export function useProzorroSearch() {
   const [results, setResults] = useState([]);
   const [findCase, setFindCase] = useState(false);
   const [resultsAreCase, setResultsAreCase] = useState(false);
+  const [searchedDkCodes, setSearchedDkCodes] = useState([]);
   const [status, setStatus] = useState("Готово до пошуку");
   const [loading, setLoading] = useState(false);
   const [checkedProcedures, setCheckedProcedures] = useState(() =>
@@ -368,6 +369,7 @@ export function useProzorroSearch() {
     const { signal } = controller;
     setResults([]);
     setResultsAreCase(isCaseSearch);
+    setSearchedDkCodes(activeDkCodes);
     setAddingProcedureTitle("");
     setRecentlyAddedProcedureId("");
     setSearchFinishedMessage("");
@@ -761,6 +763,7 @@ export function useProzorroSearch() {
     recentlyAddedProcedureId,
     results,
     resultsAreCase,
+    searchedDkCodes,
     removeDkCode,
     removeContractNumber,
     searchFinishedMessage,
