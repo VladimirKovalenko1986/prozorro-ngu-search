@@ -127,15 +127,19 @@ function buildCaseExcelRow(row, showBuyerColumn) {
 function buildDkTotalRow({ code, label }, { amount, currency }, showBuyerColumn) {
   const currencyNote = currency === "UAH" ? "" : `, ${currency}`;
 
+  // Підпис займає всі колонки ліворуч від суми.
+  const labelSpan = showBuyerColumn ? 4 : 3;
+
   return [
-    textCell(""),
-    ...(showBuyerColumn ? [textCell("")] : []),
-    textCell(`Сума по коду ДК ${code} (${label}${currencyNote})`),
-    textCell(code),
+    {
+      ...textCell(`Сума по коду ДК ${code} (${label}${currencyNote})`),
+      colSpan: labelSpan,
+    },
+    ...Array.from({ length: labelSpan - 1 }, () => textCell("")),
     numberCell(amount),
     textCell(""),
     textCell(""),
-  ].map((cell) => ({ ...cell, bold: true }));
+  ].map((cell) => ({ ...cell, total: true }));
 }
 
 function buildCaseExcelRows(results, showBuyerColumn, dkCodes) {
@@ -184,6 +188,7 @@ export default function ExportExcelButton({
         rows: caseMode
           ? buildCaseExcelRows(results, showBuyerColumn, dkCodes)
           : buildExcelRows(results, showBuyerColumn),
+        freezeHeader: caseMode,
       });
       const blob = new Blob([file], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

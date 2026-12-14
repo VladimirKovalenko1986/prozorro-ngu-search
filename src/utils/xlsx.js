@@ -23,11 +23,11 @@ function buildCell(cell, columnIndex, rowIndex) {
   const reference = `${getColumnName(columnIndex)}${rowIndex + 1}`;
 
   if (cell.type === "number" && Number.isFinite(Number(cell.value))) {
-    const style = cell.bold ? 6 : cell.format === "#,##0" ? 2 : 1;
+    const style = cell.total ? 6 : cell.format === "#,##0" ? 2 : 1;
     return `<c r="${reference}" s="${style}"><v>${Number(cell.value)}</v></c>`;
   }
 
-  const style = cell.type === "header" ? 3 : cell.type === "link" ? 4 : cell.bold ? 5 : 0;
+  const style = cell.type === "header" ? 3 : cell.type === "link" ? 4 : cell.total ? 5 : 0;
   return `<c r="${reference}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(cell.value)}</t></is></c>`;
 }
 
@@ -46,7 +46,26 @@ function getHyperlinks(rows) {
   );
 }
 
-function buildSheetXml(columns, rows, hyperlinks) {
+// Клітинка з colSpan об'єднується з наступними в тому ж рядку.
+function getMergedRanges(rows) {
+  return rows.flatMap((row, rowIndex) =>
+    row.flatMap((cell, columnIndex) => {
+      if (!cell.colSpan || cell.colSpan < 2) return [];
+
+      const lastColumn = columnIndex + cell.colSpan - 1;
+
+      return [
+        `${getColumnName(columnIndex)}${rowIndex + 2}:${getColumnName(lastColumn)}${rowIndex + 2}`,
+      ];
+    }),
+  );
+}
+
+function buildSheetXml(columns, rows, hyperlinks, freezeHeader) {
+  const mergedRanges = getMergedRanges(rows);
+  const sheetView = freezeHeader
+    ? `<sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView>`
+    : `<sheetView workbookViewId="0"/>`;
   const allRows = [
     columns.map((value) => ({ type: "header", value })),
     ...rows,
@@ -67,7 +86,9 @@ function buildSheetXml(columns, rows, hyperlinks) {
     .map((column, index) => {
       const longestValue = Math.max(
         String(column).length,
-        ...rows.map((row) => String(row[index]?.value ?? "").length),
+        ...rows.map((row) =>
+          row[index]?.colSpan ? 0 : String(row[index]?.value ?? "").length,
+        ),
       );
       const width = Math.min(Math.max(longestValue + 2, 12), 42);
       const columnIndex = index + 1;
@@ -79,11 +100,18 @@ function buildSheetXml(columns, rows, hyperlinks) {
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheetViews><sheetView workbookViewId="0"/></sheetViews>
+  <sheetViews>${sheetView}</sheetViews>
   <sheetFormatPr defaultRowHeight="15"/>
   <cols>${columnsXml}</cols>
   <sheetData>${rowXml}</sheetData>
   <autoFilter ref="A1:${lastCell}"/>
+  ${
+    mergedRanges.length > 0
+      ? `<mergeCells count="${mergedRanges.length}">${mergedRanges
+          .map((range) => `<mergeCell ref="${range}"/>`)
+          .join("")}</mergeCells>`
+      : ""
+  }
   ${
     hyperlinks.length > 0
       ? `<hyperlinks>${hyperlinks
@@ -146,10 +174,11 @@ const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <font><u/><color rgb="FF0563C1"/><sz val="11"/><name val="Aptos"/></font>
     <font><b/><sz val="11"/><name val="Aptos"/></font>
   </fonts>
-  <fills count="3">
+  <fills count="4">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF2B3"/><bgColor indexed="64"/></patternFill></fill>
   </fills>
   <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
@@ -159,12 +188,12 @@ const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-    <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-    <xf numFmtId="164" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/>
+    <xf numFmtId="0" fontId="3" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="3" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"/>
   </cellXfs>
 </styleSheet>`;
 
-export async function createXlsxFile({ columns, rows }) {
+export async function createXlsxFile({ columns, rows, freezeHeader = false }) {
   const { strToU8, zipSync } = await import("fflate");
   const hyperlinks = getHyperlinks(rows);
 
@@ -175,7 +204,9 @@ export async function createXlsxFile({ columns, rows }) {
       "xl/_rels/workbook.xml.rels": strToU8(workbookRelationshipsXml),
       "xl/styles.xml": strToU8(stylesXml),
       "xl/workbook.xml": strToU8(workbookXml),
-      "xl/worksheets/sheet1.xml": strToU8(buildSheetXml(columns, rows, hyperlinks)),
+      "xl/worksheets/sheet1.xml": strToU8(
+        buildSheetXml(columns, rows, hyperlinks, freezeHeader),
+      ),
       ...(hyperlinks.length > 0
         ? {
             "xl/worksheets/_rels/sheet1.xml.rels": strToU8(
