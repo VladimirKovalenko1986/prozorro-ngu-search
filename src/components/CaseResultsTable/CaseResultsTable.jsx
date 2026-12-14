@@ -24,6 +24,7 @@ export default function CaseResultsTable({ results, showBuyerColumn }) {
             <th>Дата</th>
             {showBuyerColumn ? <th>Військова частина</th> : null}
             <th>Найменування</th>
+            <th>Код ДК</th>
             <th>Очікувана вартість</th>
             <th>Кількість</th>
             <th>Одиниця виміру</th>
@@ -45,6 +46,7 @@ export default function CaseResultsTable({ results, showBuyerColumn }) {
                   {row.tenderID}
                 </a>
               </td>
+              <td className={css.dkCode}>{row.dkCode}</td>
               <td>
                 {row.showExpectedAmount
                   ? formatMoney(row.expectedAmount, row.expectedCurrency)

@@ -149,6 +149,7 @@ export function flattenCaseResults(results) {
         procedureDate: procedure.procedureDate,
         buyerUnit: procedure.buyerUnit,
         name: row.name,
+        dkCode: row.classificationIds.join(", "),
         expectedAmount: isFirstOfLot ? row.expectedAmount : null,
         expectedCurrency: row.expectedCurrency,
         showExpectedAmount: isFirstOfLot,
